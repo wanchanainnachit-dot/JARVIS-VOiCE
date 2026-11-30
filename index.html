@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0a0e17" />
+  <link rel="manifest" href="manifest.json">
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>JARVIS Voice Assistant</title>
+  <style>
+    :root {
+      --bg: #0a0e17;
+      --panel: #111827;
+      --border: #1f2937;
+      --accent: #38bdf8;
+      --accent-glow: rgba(56, 189, 248, 0.35);
+      --active: #22c55e;
+      --active-glow: rgba(34, 197, 94, 0.35);
+      --danger: #ef4444;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Thai", sans-serif;
+      background: radial-gradient(circle at top, #111b2e 0%, var(--bg) 65%);
+      color: var(--text);
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px 16px 28px;
+    }
+
+    header {
+      width: 100%;
+      max-width: 520px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+
+    .brand {
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      color: var(--accent);
+    }
+
+    .badge {
+      font-size: 0.78rem;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    .badge.listening { color: var(--accent); border-color: var(--accent); }
+    .badge.awake { color: var(--active); border-color: var(--active); }
+    .badge.speaking { color: #facc15; border-color: #facc15; }
+
+    .orb-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin: 10px 0 18px;
+    }
+
+    .orb {
+      width: 132px;
+      height: 132px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #7dd3fc, #0284c7 55%, #0c4a6e 100%);
+      box-shadow: 0 0 28px var(--accent-glow), inset 0 0 22px rgba(255,255,255,0.25);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      font-size: 1rem;
+      transition: transform 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
+      user-select: none;
+    }
+
+    .orb.listening {
+      animation: pulse 2s infinite;
+    }
+
+    .orb.awake {
+      background: radial-gradient(circle at 35% 35%, #86efac, #16a34a 55%, #14532d 100%);
+      box-shadow: 0 0 42px var(--active-glow), inset 0 0 22px rgba(255,255,255,0.3);
+      transform: scale(1.06);
+    }
+
+    .orb.speaking {
+      background: radial-gradient(circle at 35% 35%, #fde047, #eab308 55%, #713f12 100%);
+      box-shadow: 0 0 42px rgba(250, 204, 21, 0.4);
+      transform: scale(1.04);
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 24px var(--accent-glow); }
+      50% { transform: scale(1.05); box-shadow: 0 0 44px var(--accent-glow); }
+    }
+
+    .hint {
+      margin-top: 12px;
+      font-size: 0.88rem;
+      color: var(--muted);
+      text-align: center;
+      min-height: 1.3em;
+    }
+
+    .controls {
+      width: 100%;
+      max-width: 520px;
+      display: flex;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    button {
+      flex: 1;
+      padding: 14px 16px;
+      border-radius: 14px;
+      border: none;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s ease, transform 0.1s ease;
+    }
+
+    button:active { transform: scale(0.98); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    #btnStart {
+      background: var(--accent);
+      color: #031525;
+    }
+
+    #btnStop {
+      background: #1f2937;
+      color: var(--text);
+      border: 1px solid #374151;
+    }
+
+    .live-box {
+      width: 100%;
+      max-width: 520px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      font-size: 0.92rem;
+    }
+
+    .live-label {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    #interimText {
+      color: #e5e7eb;
+      min-height: 1.4em;
+      word-break: break-word;
+    }
+
+    .log {
+      width: 100%;
+      max-width: 520px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow-y: auto;
+      padding-bottom: 12px;
+    }
+
+    .msg {
+      padding: 12px 14px;
+      border-radius: 14px;
+      max-width: 88%;
+      line-height: 1.45;
+      font-size: 0.95rem;
+      word-break: break-word;
+    }
+
+    .msg.boss {
+      align-self: flex-end;
+      background: #1e3a5f;
+      border: 1px solid #2563eb44;
+    }
+
+    .msg.jarvis {
+      align-self: flex-start;
+      background: var(--panel);
+      border: 1px solid var(--border);
+    }
+
+    .msg .who {
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+      font-weight: 600;
+    }
+
+    .footer-note {
+      width: 100%;
+      max-width: 520px;
+      margin-top: 10px;
+      font-size: 0.76rem;
+      color: var(--muted);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">J.A.R.V.I.S</div>
+    <div id="statusBadge" class="badge">พร้อมใช้งาน</div>
+  </header>
+
+  <div class="orb-wrap">
+    <div id="orb" class="orb">STANDBY</div>
+    <div id="hint" class="hint">กด "เริ่มฟัง" แล้วพูดว่า "จาร์วิส ..." หรือ "Jarvis ..."</div>
+  </div>
+
+  <div class="controls">
+    <button id="btnStart">เริ่มฟัง</button>
+    <button id="btnStop" disabled>หยุดฟัง</button>
+  </div>
+
+  <div class="live-box">
+    <div class="live-label">เสียงที่ได้ยินตอนนี้</div>
+    <div id="interimText">-</div>
+  </div>
+
+  <div id="log" class="log"></div>
+
+  <div class="footer-note">
+    เคล็ดลับ: เปิดผ่าน Chrome บน Android (HTTPS) และเปิดหน้าจอค้างไว้ระหว่างใช้งาน
+  </div>
+
+  <script>
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    const btnStart = document.getElementById('btnStart');
+    const btnStop = document.getElementById('btnStop');
+    const statusBadge = document.getElementById('statusBadge');
+    const orb = document.getElementById('orb');
+    const hint = document.getElementById('hint');
+    const interimText = document.getElementById('interimText');
+    const logEl = document.getElementById('log');
+
+    let recognition = null;
+    let isRunning = false;
+    let isAwake = false; // true เมื่อเรียก "จาร์วิส" เปล่า ๆ แล้วรอคำสั่งประโยคถัดไป
+    let awakeTimer = null;
+    let wakeLock = null;
+    let isSpeaking = false;
+
+    // คำเรียก (Wake Words) ที่รองรับทั้งไทยและอังกฤษ รวมถึงคำที่ Speech-to-Text มักแปลงเพี้ยน
+    const WAKE_REGEX = /(jarvis|จาร์วิส|จาวิส|จาร์วิช|จาวิช|จาร์วิต|จาวิต|จาร์วิด)/i;
+
+    function setState(mode, label, orbText, hintText) {
+      statusBadge.className = 'badge ' + (mode || '');
+      statusBadge.textContent = label;
+      orb.className = 'orb ' + (mode || '');
+      orb.textContent = orbText;
+      if (hintText) hint.textContent = hintText;
+    }
+
+    function addMessage(sender, text) {
+      const div = document.createElement('div');
+      div.className = 'msg ' + (sender === 'BOSS' ? 'boss' : 'jarvis');
+      div.innerHTML = `<div class="who">${sender}</div><div>${escapeHtml(text)}</div>`;
+      logEl.appendChild(div);
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      })[m]);
+    }
+
+    // กันหน้าจอดับระหว่างเปิดฟัง (Screen Wake Lock API)
+    async function requestWakeLock() {
+      try {
+        if ('wakeLock' in navigator) {
+          wakeLock = await navigator.wakeLock.request('screen');
+        }
+      } catch (e) {
+        console.log('WakeLock unavailable:', e);
+      }
+    }
+
+    function releaseWakeLock() {
+      if (wakeLock) {
+        wakeLock.release().catch(() => {});
+        wakeLock = null;
+      }
+    }
+
+    // พูดตอบกลับด้วย speechSynthesis
+    function speak(text) {
+      if (!('speechSynthesis' in window)) return;
+      window.speechSynthesis.cancel();
+
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = 'th-TH';
+      utter.rate = 1.05;
+      utter.pitch = 1.0;
+
+      // เลือกเสียงภาษาไทยถ้ามี
+      const voices = window.speechSynthesis.getVoices();
+      const thVoice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith('th'));
+      if (thVoice) utter.voice = thVoice;
+
+      utter.onstart = () => {
+        isSpeaking = true;
+        setState('speaking', 'กำลังพูดตอบ', 'SPEAKING', 'JARVIS กำลังตอบกลับ...');
+        // หยุดฟังชั่วคราวกันไมค์ดูดเสียงตัวเอง
+        if (recognition && isRunning) {
+          try { recognition.abort(); } catch (_) {}
+        }
+      };
+
+      utter.onend = () => {
+        isSpeaking = false;
+        if (isRunning) {
+          setState(isAwake ? 'awake' : 'listening',
+            isAwake ? 'รอรับคำสั่ง' : 'กำลังรอเรียกชื่อ',
+            isAwake ? 'READY' : 'LISTENING',
+            isAwake ? 'พูดคำสั่งได้เลยครับ BOSS' : 'พูด "จาร์วิส ..." หรือ "Jarvis ..."');
+          startRecognitionSafe();
+        } else {
+          setState('', 'หยุดฟังแล้ว', 'STANDBY', 'กด "เริ่มฟัง" เพื่อใช้งานอีกครั้ง');
+        }
+      };
+
+      window.speechSynthesis.speak(utter);
+    }
+
+    // ตัวอย่างสมองตอบคำถามเบื้องต้น (BOSS สามารถเปลี่ยนฟังก์ชันนี้ไปยิง AI API จริงได้)
+    async function generateReply(command) {
+      const cmd = command.trim();
+      const lower = cmd.toLowerCase();
+
+      if (!cmd) {
+        return 'ครับ BOSS มีอะไรให้ผมช่วยครับ?';
+      }
+      if (lower.includes('กี่โมง') || lower.includes('เวลา')) {
+        const now = new Date();
+        const t = now.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+        return `ตอนนี้เวลา ${t} นาฬิกาครับ BOSS`;
+      }
+      if (lower.includes('วันที่') || lower.includes('วันอะไร')) {
+        const now = new Date();
+        const d = now.toLocaleDateString('th-TH', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+        return `วันนี้คือ${d}ครับ BOSS`;
+      }
+      if (lower.includes('สวัสดี') || lower.includes('หวัดดี')) {
+        return 'สวัสดีครับ BOSS JARVIS พร้อมรับคำสั่งครับ';
+      }
+      if (lower.includes('หยุดฟัง') || lower.includes('ปิดไมค์')) {
+        setTimeout(() => stopListening(), 1500);
+        return 'รับทราบครับ BOSS ปิดระบบรับฟังแล้วครับ';
+      }
+
+      // ตรงนี้คือจุดที่สามารถเชื่อม fetch() ไปยัง AI API จริงในขั้นถัดไปได้
+      return `รับทราบคำสั่ง "${cmd}" ครับ BOSS ตอนนี้เป็นเวอร์ชันต้นแบบ หากพร้อมต่อ AI API ผมจะตอบคำสั่งนี้ได้เต็มรูปแบบทันทีครับ`;
+    }
+
+    async function handleCommand(commandText) {
+      clearTimeout(awakeTimer);
+      isAwake = false;
+      addMessage('BOSS', commandText);
+      const reply = await generateReply(commandText);
+      addMessage('JARVIS', reply);
+      speak(reply);
+    }
+
+    function armAwakeWindow() {
+      isAwake = true;
+      clearTimeout(awakeTimer);
+      setState('awake', 'รอรับคำสั่ง', 'READY', 'พูดคำสั่งต่อได้เลยครับ BOSS (ภายใน 8 วินาที)');
+      addMessage('JARVIS', 'ครับ BOSS ฟังอยู่ครับ');
+      speak('ครับ บอส ฟังอยู่ครับ');
+
+      awakeTimer = setTimeout(() => {
+        if (isAwake && isRunning && !isSpeaking) {
+          isAwake = false;
+          setState('listening', 'กำลังรอเรียกชื่อ', 'LISTENING', 'พูด "จาร์วิส ..." หรือ "Jarvis ..."');
+        }
+      }, 10000);
+    }
+
+    function initRecognition() {
+      if (!SpeechRecognition) {
+        alert('เบราว์เซอร์นี้ไม่รองรับ Web Speech API กรุณาเปิดผ่าน Google Chrome บน Android ครับ');
+        return null;
+      }
+
+      const rec = new SpeechRecognition();
+      rec.lang = 'th-TH';
+      rec.continuous = true;
+      rec.interimResults = true;
+      rec.maxAlternatives = 1;
+
+      rec.onresult = (event) => {
+        if (isSpeaking) return;
+
+        let interim = '';
+        let finalTranscript = '';
+
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const text = event.results[i][0].transcript;
+          if (event.results[i].isFinal) {
+            finalTranscript += text + ' ';
+          } else {
+            interim += text;
+          }
+        }
+
+        interimText.textContent = (finalTranscript + interim).trim() || '-';
+
+        if (finalTranscript.trim()) {
+          const clean = finalTranscript.trim();
+
+          // กรณีเรียก "จาร์วิส" พร้อมคำสั่งในประโยคเดียวกัน
+          const match = clean.match(WAKE_REGEX);
+          if (match) {
+            const afterWake = clean.slice(match.index + match[0].length).trim();
+            if (afterWake.length > 0) {
+              handleCommand(afterWake);
+            } else {
+              // เรียกชื่อเฉย ๆ -> ตอบรับแล้วรอฟังประโยคถัดไป
+              armAwakeWindow();
+            }
+          } else if (isAwake) {
+            // อยู่ในช่วงรอคำสั่งหลังเรียกชื่อ
+            handleCommand(clean);
+          }
+        }
+      };
+
+      rec.onerror = (event) => {
+        console.warn('Speech error:', event.error);
+        if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+          addMessage('JARVIS', 'ไม่สามารถเข้าถึงไมโครโฟนได้ครับ BOSS กรุณาอนุญาตสิทธิ์ไมค์ใน Chrome');
+          stopListening();
+        }
+      };
+
+      // Chrome Android มักหยุดฟังเองเมื่อเงียบสักพัก -> สั่งรีสตาร์ทอัตโนมัติ
+      rec.onend = () => {
+        if (isRunning && !isSpeaking) {
+          setTimeout(() => startRecognitionSafe(), 250);
+        }
+      };
+
+      return rec;
+    }
+
+    function startRecognitionSafe() {
+      if (!recognition || !isRunning || isSpeaking) return;
+      try {
+        recognition.start();
+      } catch (_) {
+        // กรณี start ซ้ำขณะที่ยังทำงานอยู่
+      }
+    }
+
+    async function startListening() {
+      if (!recognition) recognition = initRecognition();
+      if (!recognition) return;
+
+      isRunning = true;
+      isAwake = false;
+      btnStart.disabled = true;
+      btnStop.disabled = false;
+
+      await requestWakeLock();
+      setState('listening', 'กำลังรอเรียกชื่อ', 'LISTENING', 'พูด "จาร์วิส ..." หรือ "Jarvis ..."');
+      startRecognitionSafe();
+    }
+
+    function stopListening() {
+      isRunning = false;
+      isAwake = false;
+      clearTimeout(awakeTimer);
+      releaseWakeLock();
+
+      if (recognition) {
+        try { recognition.abort(); } catch (_) {}
+      }
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+
+      btnStart.disabled = false;
+      btnStop.disabled = true;
+      interimText.textContent = '-';
+      setState('', 'หยุดฟังแล้ว', 'STANDBY', 'กด "เริ่มฟัง" เพื่อเริ่มใช้งาน');
+    }
+
+    btnStart.addEventListener('click', startListening);
+    btnStop.addEventListener('click', stopListening);
+
+    // โหลดรายชื่อเสียงล่วงหน้า (จำเป็นใน Chrome Android)
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.getVoices();
+      window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
+    }
+  </script>
+</body>
+</html>
